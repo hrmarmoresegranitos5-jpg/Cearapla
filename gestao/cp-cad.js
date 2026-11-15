@@ -82,12 +82,17 @@ var CAD = (function(){
     var s = '';
     var chFr = porId(CFG.chapas, d.chapaFrente) || porId(CFG.chapas, d.chapa) || {nome:''};
     var corFrente = /branc/i.test(chFr.nome) ? '#ffffff' : '#efe3cc';
-    var rodape = (d.movel==='balcao' || d.movel==='torre' || d.movel==='roupeiro') ? Math.min(10*sc, fh*0.12) : 0;
+    // sem rodapé de madeira; só desenha pés quando o item tem "pé regulável" nas ferragens
+    var nPes = +((d.acess||{}).pe)||0, rodape = nPes>0 ? Math.min(10*sc, fh*0.12) : 0;
 
     // caixa
     s += rc(x0, y0, fw, fh, {f:'#fbf8f1', w:1.6});
     var ix = x0, iy = y0, iw = fw, ih = fh - rodape;
-    if(rodape){ s += rc(x0+3, y0+ih, fw-6, rodape, {f:'#e9e2d3', w:0.9}); }
+    if(rodape){
+      s = rc(x0, y0, fw, ih, {f:'#fbf8f1', w:1.6});
+      var visiveis = Math.max(2, Math.min(4, Math.ceil(nPes/2)));
+      for(var pp=0; pp<visiveis; pp++){ var pxp = x0 + 8 + (fw-16)*pp/(visiveis-1); s += rc(pxp-3, y0+ih, 6, rodape, {f:'#9aa0a6', w:0.7}); }
+    }
 
     // divisão gaveteiro x portas
     var gx = ix, gw = 0;
@@ -150,7 +155,7 @@ var CAD = (function(){
       var sP = P*sc, lx = x0+fw+34, maxP = W-lx-24;
       if(sP > maxP){ sP = maxP; }
       s += rc(lx, y0, sP, fh, {f:'url(#hMadeira)', w:1.2});
-      if(rodape) s += ln(lx, y0+ih, lx+sP, y0+ih, {c:FINO, w:0.7});
+      if(rodape){ s += rc(lx, y0+ih, sP, rodape+1, {f:'#fff', c:'#fff', w:0}) + rc(lx+5, y0+ih, 5, rodape, {f:'#9aa0a6', w:0.6}) + rc(lx+sP-10, y0+ih, 5, rodape, {f:'#9aa0a6', w:0.6}); }
       for(var t=1;t<=prat && portas>0;t++){ var ys = iy + ih*t/(prat+1); s += ln(lx+3, ys, lx+sP-3, ys, {c:FINO, w:0.7, d:'3 2'}); }
       s += ln(lx+sP-2, y0+2, lx+sP-2, y0+fh-2, {c:'#55504a', w:1.6}); // frente
       s += cotaH(lx, lx+sP, y0+fh+12, cm(P), y0+fh+1);
