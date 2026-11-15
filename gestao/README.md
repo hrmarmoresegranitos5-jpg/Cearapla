@@ -18,6 +18,7 @@ App (PWA) da Ceará Planejados, feito no modelo do app da HR: mesmo visual preto
   - 🔩 **Serralheria**: portão, grade, guarda-corpo, corrimão, cobertura, escada… por m², por metro ou por unidade, com pintura, motor, fechadura e instalação.
   - ✏️ **Item livre**: descrição + valor.
 - **Política de preço**: o valor do projeto é o preço cheio, parcelável sem juros no cartão (até 10× por padrão); à vista tem desconto (10% por padrão). O PDF deixa claro que é **desconto à vista**.
+- **Desenho técnico** de cada item (`cp-cad.js`): vista frontal cotada; na marcenaria também a lateral, portas com o símbolo de abertura, gavetas, prateleiras e rodapé; na vidraçaria folhas fixas e móveis, setas de correr, pivôs, puxadores e cor do vidro; na serralheria portão, grade, guarda-corpo, corrimão, cobertura e escada. Aparece enquanto você preenche o item, na lista do orçamento, na ficha e no PDF (dá para desligar no PDF).
 - **PDF profissional** (preto/dourado): cabeçalho com logo, cliente, itens agrupados por tipo, valor do projeto + parcelas, card à vista com selo de desconto, como pagar, etapas de trabalho, prazo, validade, garantia, observações e assinaturas. O cliente **não vê** os preços por m² — só a descrição e o valor (dá pra esconder o valor de cada item).
 - **Gestão**: situação de cada serviço (Orçamento → Fechado → Em produção → Entregue / Não fechou), "fechou por quanto?", pagamentos com **recibo em PDF** (valor por extenso, quanto já pagou e quanto falta), lista do que falta receber, clientes com histórico, avisos de orçamento vencendo.
 - **Ajustes**: todos os preços, dados da empresa, logo, desconto, parcelas, prazos e textos do PDF.
@@ -38,6 +39,7 @@ Os preços de **marcenaria e serralheria** vieram com valores de partida. Abra *
 | `cp-db.js` | Dados salvos (orçamentos, clientes, pagamentos), cópia e importação |
 | `cp-vid-motor.js` | Motor de vidraçaria + desenho CAD, reaproveitado do app de vidraçaria |
 | `cp-calc.js` | Cálculos de marcenaria, vidraçaria, serralheria e totais |
+| `cp-cad.js` | Desenho técnico (SVG) de cada item |
 | `cp-importar.js` | Traz os dados dos apps antigos |
 | `cp-orcamento.js` | Tela de orçamento e janela de itens |
 | `cp-pdf.js` | PDF do orçamento e do recibo |

@@ -22,10 +22,17 @@ function renderHome(){
   if(DB.q.length && (!ub || diasEntre(ub, hoje) > 7)) h += '<div class="alerta azul" onclick="DB.exportar()">💾 '+(ub?'Faz '+diasEntre(ub,hoje)+' dias':'Ainda não foi feita')+' a cópia de segurança. <b>Toque para fazer agora.</b></div>';
 
   h += '<div id="impAviso"></div>';
+  var hr = new Date().getHours(), dias = ['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
+  h += '<div class="hello">'+(hr<12?'Bom dia! ☀️':hr<18?'Boa tarde! 🌤️':'Boa noite! 🌙')+'<small>'+dias[new Date().getDay()]+', '+isoExtenso(hoje)+'</small></div>';
   h += '<div class="acts-top"><button class="btn btn-gold big" onclick="novoOrcamento()">➕ Novo orçamento</button>'
     + '<button class="btn btn-sec big" onclick="abrirPagamento()">💵 Registrar pagamento</button></div>';
 
-  h += '<div class="kpis">'
+  var cont = function(st){ return DB.q.filter(function(q){ return q.status===st; }).length; };
+  h += '<div class="sec-t">📊 Andamento</div><div class="funil">'
+    + [['orcamento','Orçamentos'],['aprovado','Fechados'],['producao','Produção'],['instalado','Entregues']].map(function(f){
+        return '<button style="--c:'+STATUS[f[0]].cor+'" onclick="_listaFiltro=\''+f[0]+'\';irPara(\'lista\')"><b>'+cont(f[0])+'</b>'+f[1]+'</button>'; }).join('')
+    + '</div>';
+  h += '<div class="sec-t">💰 Este mês</div><div class="kpis">'
     + _kpi('📝','Orçamentos no mês', doMes.length+' · '+fm0(somaQ(doMes)), "_listaFiltro='todos';irPara('lista')")
     + _kpi('🤝','Fechados no mês', fechMes.length+' · '+fm0(fechMes.reduce(function(s,q){return s+DB.valorCombinado(q);},0)), "_listaFiltro='aprovado';irPara('lista')")
     + _kpi('💵','Recebido no mês', fm0(recMes.reduce(function(s,p){return s+(+p.valor||0);},0)), 'abrirRecebimentos()')
@@ -58,10 +65,11 @@ function renderHome(){
   if(typeof checarAppsAntigos==='function') checarAppsAntigos();
 }
 function _kpi(ic, lbl, val, fn, dest){ return '<div class="kpi'+(dest?' dest':'')+'" onclick="'+fn+'"><div class="kpi-ic">'+ic+'</div><div class="kpi-l">'+lbl+'</div><div class="kpi-v">'+val+'</div></div>'; }
+function _ini(nome){ var p = String(nome||'?').trim().split(/\s+/); return esc(((p[0]||'?')[0] + (p.length>1 ? p[p.length-1][0] : '')).toUpperCase()); }
 function _linhaQ(q){
   var sal = DB.ativo(q) ? DB.saldo(q) : 0;
-  return '<div class="lin" onclick="abrirFicha(\''+q.id+'\')"><div><b>'+esc(q.cli)+'</b> <span class="muted">'+DB.numQ(q.num)+' · '+isoBR(q.data)+'</span>'
-    + '<small>'+esc((q.itens||[]).map(function(i){return i.titulo;}).join(', ').slice(0,70))+'</small></div>'
+  return '<div class="lin" onclick="abrirFicha(\''+q.id+'\')"><div class="lin-l"><span class="av">'+_ini(q.cli)+'</span><div><b>'+esc(q.cli)+'</b> <span class="muted">'+DB.numQ(q.num)+' · '+isoBR(q.data)+'</span>'
+    + '<small>'+esc((q.itens||[]).map(function(i){return i.titulo;}).join(', ').slice(0,70))+'</small></div></div>'
     + '<div class="lin-r"><b>'+fm(DB.valorCombinado(q))+'</b>'+_badge(q.status)+(sal>0.009?'<small class="red">falta '+fm(sal)+'</small>':'')+'</div></div>';
 }
 
@@ -116,9 +124,14 @@ function renderFicha(){
     + (q.status==='orcamento'?'<div class="'+(venc?'red':'muted')+' mt8">'+(venc?'⚠️ Venceu em ':'Válido até ')+isoBR(val)+'</div>':'')
     + '</div>';
 
-  // status
-  h += '<div class="sec-t">Situação</div><div class="st-grid">'
-    + Object.keys(STATUS).map(function(k){ var s=STATUS[k]; return '<button class="st-btn'+(q.status===k?' on':'')+'" style="--c:'+s.cor+'" onclick="mudarStatus(\''+q.id+'\',\''+k+'\')">'+s.ic+'<span>'+s.txt+'</span></button>'; }).join('')
+  // status — linha do tempo
+  var ordem = ['orcamento','aprovado','producao','instalado'], pos = ordem.indexOf(q.status);
+  h += '<div class="sec-t">Situação</div><div class="card"><div class="st-line">'
+    + ordem.map(function(k,i){ var st=STATUS[k], cls = i===pos ? 'atual' : (i<pos ? 'feito' : '');
+        return (i?'<span class="'+(i<=pos?'feito':'')+'"></span>':'')+'<button class="'+cls+'" onclick="mudarStatus(\''+q.id+'\',\''+k+'\')"><i>'+st.ic+'</i>'+st.txt+'</button>'; }).join('')
+    + '</div>'
+    + (q.status==='cancelado' ? '<div class="alerta">✖️ Marcado como <b>não fechou</b>. Toque numa etapa acima para reabrir.</div>'
+       : '<button class="btn btn-ghost sm" onclick="mudarStatus(\''+q.id+'\',\'cancelado\')">✖️ Cliente não fechou</button>')
     + '</div>';
   if(q.status==='producao' || q.status==='aprovado'){
     h += '<div class="card"><div class="lbl">Entrega prevista</div><input class="inp" type="date" value="'+esc(q.entregaPrev||'')+'" onchange="_fichaSet(\'entregaPrev\',this.value)"></div>';
@@ -130,6 +143,7 @@ function renderFicha(){
     + (q.valorFechado!=null?'<div class="rs-l gold"><span>Fechado por'+(q.formaFechada?' ('+esc(q.formaFechada)+')':'')+'</span><b>'+fm(q.valorFechado)+' <button class="ic-btn" onclick="ajustarFechado(\''+q.id+'\')">✏️</button></b></div>':'')
     + '<div class="rs-l"><span>Já recebido</span><b class="grn">'+fm(pago)+'</b></div>'
     + '<div class="rs-tot"><span>'+(sal>0.009?'Falta receber':'Quitado')+'</span><b class="'+(sal>0.009?'red':'grn')+'">'+fm(Math.max(sal,0))+'</b></div>'
+    + (DB.ativo(q)&&comb>0?'<div class="barra"><i style="width:'+Math.min(100,Math.round(pago/comb*100))+'%"></i></div><div class="barra-l"><span>'+Math.min(100,Math.round(pago/comb*100))+'% pago</span><span>'+fm(comb)+'</span></div>':'')
     + (sal<-0.009?'<div class="alerta">O cliente pagou '+fm(-sal)+' a mais que o combinado.</div>':'')
     + (pagos.length?'<div class="pg-list">'+pagos.map(function(p){
         return '<div class="pg-row"><div><b>'+fm(p.valor)+'</b> <span class="muted">'+isoBR(p.data)+' · '+esc(p.forma||'')+'</span>'+(p.obs?'<small>'+esc(p.obs)+'</small>':'')+'</div>'
@@ -140,7 +154,7 @@ function renderFicha(){
 
   // itens
   h += '<div class="sec-t">📋 Itens</div><div class="card p0">'
-    + (q.itens||[]).map(function(it){ var c=CATS[it.cat]||CATS.avulso; return '<div class="lin nolink"><div><b>'+c.ic+' '+(it.qtd>1?it.qtd+' × ':'')+esc(it.titulo)+'</b><small>'+esc(it.descCli)+'</small></div><div class="lin-r"><b>'+fm(it.valor)+'</b></div></div>'; }).join('')
+    + (q.itens||[]).map(function(it){ return '<div class="lin nolink"><div class="lin-l">'+_miniCAD(it)+'<div><b>'+(it.qtd>1?it.qtd+' × ':'')+esc(it.titulo)+'</b><small>'+esc(it.descCli)+'</small><b class="gold">'+fm(it.valor)+'</b></div></div></div>'; }).join('')
     + '</div>';
   if(q.obs) h += '<div class="card"><div class="lbl">Observações</div><div class="pre">'+esc(q.obs)+'</div></div>';
   h += '<div class="card"><div class="lbl">Anotações internas (o cliente não vê)</div><textarea class="inp" rows="3" onchange="_fichaSet(\'nota\',this.value)" placeholder="Ex.: cliente pediu puxador preto; medir dia 20">'+esc(q.nota||'')+'</textarea></div>';
@@ -292,7 +306,7 @@ function renderClientes(){
   h += l.length ? '<div class="card p0">'+l.map(function(c){
       var qs = DB.q.filter(function(q){ return q.cliId===c.id; });
       var sal = r2(qs.filter(DB.ativo).reduce(function(s,q){ return s+Math.max(DB.saldo(q),0); },0));
-      return '<div class="lin" onclick="abrirCliente(\''+c.id+'\')"><div><b>'+esc(c.nome)+'</b><small>'+esc(foneBR(c.tel)||'sem telefone')+' · '+qs.length+' orçamento'+(qs.length===1?'':'s')+'</small></div>'
+      return '<div class="lin" onclick="abrirCliente(\''+c.id+'\')"><div class="lin-l"><span class="av">'+_ini(c.nome)+'</span><div><b>'+esc(c.nome)+'</b><small>'+esc(foneBR(c.tel)||'sem telefone')+' · '+qs.length+' orçamento'+(qs.length===1?'':'s')+'</small></div></div>'
         + '<div class="lin-r">'+(sal>0.009?'<small class="red">falta '+fm(sal)+'</small>':'')+'<span class="chev">›</span></div></div>';
     }).join('')+'</div>' : '<div class="card vazio">Nenhum cliente encontrado.</div>';
   h += '<div class="pad-b"></div>';

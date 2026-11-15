@@ -71,8 +71,8 @@ function _blocosOrcamento(q, logo){
     + '<div style="background:'+DARK+';border-radius:10px 10px 0 0;padding:10px 16px;display:flex;align-items:center;">'
       + '<div style="width:34px;font-size:9px;color:rgba(201,168,76,0.7);font-weight:900;letter-spacing:1px;">Nº</div>'
       + '<div style="flex:1;font-size:9px;color:rgba(201,168,76,0.85);font-weight:900;letter-spacing:2px;text-transform:uppercase;">Descrição</div>'
-      + '<div style="width:50px;text-align:center;font-size:9px;color:rgba(201,168,76,0.7);font-weight:900;letter-spacing:1px;">QTD</div>'
-      + (mostrarItem?'<div style="width:110px;text-align:right;font-size:9px;color:rgba(201,168,76,0.7);font-weight:900;letter-spacing:1px;">VALOR</div>':'')
+      + '<div style="width:40px;text-align:center;font-size:9px;color:rgba(201,168,76,0.7);font-weight:900;letter-spacing:1px;">QTD</div>'
+      + (mostrarItem?'<div style="width:100px;text-align:right;font-size:9px;color:rgba(201,168,76,0.7);font-weight:900;letter-spacing:1px;">VALOR</div>':'')
     + '</div></div>');
   var catAnt = null;
   q.itens.forEach(function(it, i){
@@ -87,10 +87,10 @@ function _blocosOrcamento(q, logo){
         + '<div style="width:34px;"><div style="width:24px;height:24px;border-radius:7px;background:'+DARK+';color:'+GOLD+';font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center;">'+(i+1)+'</div></div>'
         + '<div style="flex:1;padding-right:10px;"><div style="font-size:14px;font-weight:800;color:#2a1a00;line-height:1.3;">'+esc(it.titulo)+'</div>'
           + (it.descCli?'<div style="font-size:11.5px;color:#666;line-height:1.5;margin-top:3px;">'+esc(it.descCli)+'</div>':'')
-          + (it.cat==='vid' && typeof vidCADDataURL==='function' && vidCADDataURL(it.dados||{}) ? '<img src="'+vidCADDataURL(it.dados||{})+'" style="display:block;width:190px;height:119px;margin-top:8px;border-radius:6px;border:1px solid '+LINE+';">' : '')
           +'</div>'
-        + '<div style="width:50px;text-align:center;font-size:13px;font-weight:700;color:#444;padding-top:2px;">'+it.qtd+'</div>'
-        + (mostrarItem?'<div style="width:110px;text-align:right;font-size:14px;font-weight:800;color:#2a1a00;padding-top:1px;">'+fm(it.valor)+'</div>':'')
+        + (q.mostrarDesenho!==false && typeof CAD!=='undefined' && CAD.url(it) ? '<div style="width:186px;padding-right:8px;"><img src="'+CAD.url(it)+'" style="display:block;width:178px;height:124px;border-radius:6px;"></div>' : '')
+        + '<div style="width:40px;text-align:center;font-size:13px;font-weight:700;color:#444;padding-top:2px;">'+it.qtd+'</div>'
+        + (mostrarItem?'<div style="width:100px;text-align:right;font-size:14px;font-weight:800;color:#2a1a00;padding-top:1px;">'+fm(it.valor)+'</div>':'')
       + '</div></div>');
   });
   if(t.frete>0 || q.ajuste){
@@ -237,6 +237,7 @@ function gerarPDFOrcamento(q){
     var txt = 'Olá, '+String(q.cli).split(' ')[0]+'! Segue o orçamento '+DB.numQ(q.num)+' da '+CFG.emp.nome+'. Qualquer dúvida estou à disposição.';
     _mostrarPDFPronto(blob, nome, txt, q.tel, 'Orçamento '+DB.numQ(q.num));
     q.pdfEm = new Date().toISOString(); DB.sv();
+    if(typeof ORC!=='undefined' && ORC && ORC.id===q.id){ ORC.pdfEm = q.pdfEm; _rascSalvar(); if(_pag==='orc') renderOrc(); }
   }).catch(function(e){ console.error(e); toast('Não foi possível gerar o PDF: '+(e&&e.message||e),'err'); });
 }
 

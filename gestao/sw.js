@@ -1,7 +1,7 @@
 // Service worker "rede primeiro": sempre tenta a versão nova; sem internet, usa a cópia guardada.
 // Não precisa trocar número de versão a cada atualização (mesma ideia do app HR).
-var CACHE = 'ceara-gestao-v1';
-var ARQS = ['./','index.html','styles.css','cp-util.js','cp-config.js','cp-db.js','cp-vid-motor.js','cp-calc.js','cp-importar.js','logo.png','cp-orcamento.js','cp-pdf.js','cp-gestao.js','cp-app.js','manifest.json','icon-192.png','icon-512.png','apple-touch-icon.png'];
+var CACHE = 'ceara-gestao-v2';
+var ARQS = ['./','index.html','styles.css','cp-util.js','cp-config.js','cp-db.js','cp-vid-motor.js','cp-calc.js','cp-cad.js','cp-importar.js','logo.png','cp-orcamento.js','cp-pdf.js','cp-gestao.js','cp-app.js','manifest.json','icon-192.png','icon-512.png','apple-touch-icon.png'];
 self.addEventListener('install', function(e){
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(function(c){ return c.addAll(ARQS).catch(function(){}); }));

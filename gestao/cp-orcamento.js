@@ -40,16 +40,35 @@ function duplicarOrcamento(id){
 }
 
 // ── render principal ──────────────────────────────────────────
+function _stepH(n, tit, sub, ok){
+  return '<div class="step-h"><span class="step-n'+(ok?' ok':'')+'">'+(ok?'✓':n)+'</span><div><b>'+tit+'</b><small>'+sub+'</small></div></div>';
+}
+function _miniCAD(it){
+  var s = (typeof CAD!=='undefined') ? CAD.svg(it) : null;
+  var c = CATS[it.cat]||CATS.avulso;
+  return s ? '<div class="thumb" onclick="_itemVerCAD(\''+it.id+'\')">'+s+'</div>' : '<div class="thumb ic">'+c.ic+'</div>';
+}
+function _itemVerCAD(id){
+  var it = (ORC&&ORC.itens||[]).find(function(x){ return x.id===id; }) || null;
+  if(!it){ DB.q.some(function(q){ it = (q.itens||[]).find(function(x){ return x.id===id; }); return !!it; }); }
+  if(!it) return;
+  abrirModal({ titulo:'📐 '+it.titulo, wide:true, html:'<div class="cad-big">'+CAD.svg(it)+'</div><div class="pv-desc mt8">'+esc(it.descCli)+'</div>' });
+}
+
 function renderOrc(){
   _rascCarregar();
   var w = $('pgOrc'), q = ORC, t = totaisOrc(q);
-  var editando = !!q.id;
+  var editando = !!q.id, okCli = !!String(q.cli||'').trim(), okIt = q.itens.length>0;
   var h = '<div class="pg-hdr row sb"><div><div class="pg-tit">'+(editando?'Editar '+DB.numQ(q.num):'Novo orçamento')+'</div>'
-    + '<div class="pg-sub">'+(editando?'Ao salvar, o mesmo número é mantido':'Preencha o cliente e adicione os itens')+'</div></div>'
-    + '<button class="btn btn-ghost sm" onclick="_orcLimpar()">🗒️ Novo</button></div>';
+    + '<div class="pg-sub">'+(editando?'Ao salvar, o mesmo número é mantido':'Siga as etapas de cima para baixo')+'</div></div>'
+    + '<button class="btn btn-ghost sm" onclick="_orcLimpar()">🗒️ Limpar</button></div>';
 
-  // cliente
-  h += '<div class="card"><div class="sec">👤 Cliente</div>'
+  // trilha de etapas
+  var et = [['s1','Cliente',okCli],['s2','Itens',okIt],['s3','Pagamento',okCli&&okIt],['s4','Enviar',!!q.pdfEm]];
+  h += '<div class="trilha">'+et.map(function(e,i){ return '<button onclick="document.getElementById(\''+e[0]+'\').scrollIntoView({behavior:\'smooth\',block:\'start\'})" class="'+(e[2]?'ok':'')+'"><i>'+(e[2]?'✓':(i+1))+'</i>'+e[1]+'</button>'; }).join('<span></span>')+'</div>';
+
+  // 1. cliente
+  h += '<div class="card" id="s1">' + _stepH(1,'Cliente','Quem é e onde fica a obra', okCli)
     + '<div class="lbl">Nome</div><input class="inp big" id="oCli" list="dlCli" value="'+esc(q.cli)+'" placeholder="Nome do cliente" oninput="_orcCampo(\'cli\',this.value)" onchange="_orcAutoCli(this.value)">'
     + '<datalist id="dlCli">'+DB.c.map(function(c){ return '<option value="'+esc(c.nome)+'">'+esc(foneBR(c.tel))+'</option>'; }).join('')+'</datalist>'
     + '<div class="g2"><div><div class="lbl">Telefone / WhatsApp</div><input class="inp" id="oTel" inputmode="tel" value="'+esc(q.tel)+'" placeholder="(74) 9...." oninput="_orcCampo(\'tel\',this.value)"></div>'
@@ -57,50 +76,57 @@ function renderOrc(){
     + '<div class="lbl">Endereço da obra</div><input class="inp" id="oEnd" value="'+esc(q.end)+'" placeholder="Rua, bairro, cidade" oninput="_orcCampo(\'end\',this.value)">'
     + '</div>';
 
-  // itens
-  h += '<div class="card"><div class="sec row sb"><span>📋 Itens do orçamento</span><span class="muted">'+q.itens.length+'</span></div>';
-  if(!q.itens.length) h += '<div class="vazio">Nenhum item ainda. Escolha abaixo o que vai orçar.</div>';
+  // 2. itens
+  h += '<div class="card" id="s2">' + _stepH(2,'Itens','O que vai ser feito — '+q.itens.length+' item'+(q.itens.length===1?'':'s'), okIt);
+  if(!okIt) h += '<div class="vazio">Toque num dos botões abaixo para adicionar o primeiro item.</div>';
   q.itens.forEach(function(it,i){
-    var c = CATS[it.cat]||CATS.avulso;
     h += '<div class="item">'
-      + '<div class="item-top"><span class="item-ic">'+c.ic+'</span><div class="item-tx"><b>'+(it.qtd>1?it.qtd+' × ':'')+esc(it.titulo)+'</b>'
-      + '<small>'+esc(it.descCli)+'</small></div><div class="item-v">'+fm(it.valor)+'</div></div>'
+      + '<div class="item-top">'+_miniCAD(it)+'<div class="item-tx"><b>'+(it.qtd>1?it.qtd+' × ':'')+esc(it.titulo)+'</b>'
+      + '<small>'+esc(it.descCli)+'</small><div class="item-v">'+fm(it.valor)+'</div></div></div>'
       + '<div class="item-bts"><button onclick="abrirItem(\''+it.cat+'\','+i+')">✏️ Alterar</button><button onclick="_itemDup('+i+')">⧉ Repetir</button>'
       + '<button onclick="_itemDet('+i+')">🔎 Cálculo</button><button class="red" onclick="_itemDel('+i+')">🗑️</button></div>'
       + '</div>';
   });
+  if(q.itens.length>1){
+    var porCat = {}; q.itens.forEach(function(it){ porCat[it.cat] = r2((porCat[it.cat]||0)+it.valor); });
+    h += '<div class="cat-sum">'+Object.keys(porCat).map(function(k){ return '<span>'+(CATS[k]||CATS.avulso).ic+' '+(CATS[k]||CATS.avulso).nome+' <b>'+fm(porCat[k])+'</b></span>'; }).join('')+'</div>';
+  }
   h += '<div class="add-grid">'
-    + Object.keys(CATS).map(function(k){ return '<button class="add-btn" onclick="abrirItem(\''+k+'\')"><span>'+CATS[k].ic+'</span>+ '+CATS[k].nome+'</button>'; }).join('')
+    + Object.keys(CATS).map(function(k){ return '<button class="add-btn" onclick="abrirItem(\''+k+'\')"><span>'+CATS[k].ic+'</span>'+CATS[k].nome+'</button>'; }).join('')
     + '</div></div>';
 
-  // condições
-  h += '<div class="card"><div class="sec">💳 Valores e condições</div>'
-    + '<div class="g2"><div><div class="lbl">Distância da obra (km)</div><input class="inp" inputmode="decimal" value="'+numCampo(q.km)+'" placeholder="0" onchange="_orcNum(\'km\',this.value)"></div>'
-    + '<div><div class="lbl">Ajuste (R$, use − p/ desconto)</div><input class="inp" inputmode="decimal" value="'+numCampo(q.ajuste)+'" placeholder="0" onchange="_orcNum(\'ajuste\',this.value)"></div></div>'
-    + '<div class="g3"><div><div class="lbl">Desc. à vista %</div><input class="inp" inputmode="decimal" value="'+numCampo(q.descVista)+'" onchange="_orcNum(\'descVista\',this.value)"></div>'
-    + '<div><div class="lbl">Parcelas até</div><input class="inp" inputmode="numeric" value="'+numCampo(q.maxParc)+'" onchange="_orcNum(\'maxParc\',this.value)"></div>'
-    + '<div><div class="lbl">Entrada %</div><input class="inp" inputmode="decimal" value="'+numCampo(q.entradaPct)+'" onchange="_orcNum(\'entradaPct\',this.value)"></div></div>'
-    + '<div class="g2"><div><div class="lbl">Prazo de entrega (dias úteis)</div><input class="inp" inputmode="numeric" value="'+numCampo(q.prazoDias)+'" onchange="_orcNum(\'prazoDias\',this.value)"></div>'
-    + '<div><div class="lbl">Validade (dias)</div><input class="inp" inputmode="numeric" value="'+numCampo(q.validadeDias)+'" onchange="_orcNum(\'validadeDias\',this.value)"></div></div>'
+  // 3. pagamento e prazo
+  h += '<div class="card" id="s3">' + _stepH(3,'Pagamento e prazo','Como o cliente pode pagar', okCli&&okIt)
+    + '<div class="g3"><div><div class="lbl">Desconto à vista</div><div class="suf"><input class="inp" inputmode="decimal" value="'+numCampo(q.descVista)+'" onchange="_orcNum(\'descVista\',this.value)"><i>%</i></div></div>'
+    + '<div><div class="lbl">Cartão até</div><div class="suf"><input class="inp" inputmode="numeric" value="'+numCampo(q.maxParc)+'" onchange="_orcNum(\'maxParc\',this.value)"><i>×</i></div></div>'
+    + '<div><div class="lbl">Entrada</div><div class="suf"><input class="inp" inputmode="decimal" value="'+numCampo(q.entradaPct)+'" onchange="_orcNum(\'entradaPct\',this.value)"><i>%</i></div></div></div>'
+    + '<div class="g2"><div><div class="lbl">Prazo de entrega</div><div class="suf"><input class="inp" inputmode="numeric" value="'+numCampo(q.prazoDias)+'" onchange="_orcNum(\'prazoDias\',this.value)"><i>dias úteis</i></div></div>'
+    + '<div><div class="lbl">Validade</div><div class="suf"><input class="inp" inputmode="numeric" value="'+numCampo(q.validadeDias)+'" onchange="_orcNum(\'validadeDias\',this.value)"><i>dias</i></div></div></div>'
+    + '<details class="mais"'+((q.km||q.ajuste)?' open':'')+'><summary>Mais opções (frete, desconto especial, observações)</summary>'
+    + '<div class="g2"><div><div class="lbl">Distância da obra</div><div class="suf"><input class="inp" inputmode="decimal" value="'+numCampo(q.km)+'" placeholder="0" onchange="_orcNum(\'km\',this.value)"><i>km</i></div></div>'
+    + '<div><div class="lbl">Ajuste no valor (− desconto)</div><div class="suf pre"><i>R$</i><input class="inp" inputmode="decimal" value="'+numCampo(q.ajuste)+'" placeholder="0" onchange="_orcNum(\'ajuste\',this.value)"></div></div></div>'
     + '<label class="sw-row"><span>Mostrar valor à vista no PDF</span><input type="checkbox" '+(q.mostrarVista?'checked':'')+' onchange="_orcCampo(\'mostrarVista\',this.checked,1)"><i class="sw"></i></label>'
     + '<label class="sw-row"><span>Mostrar valor de cada item no PDF</span><input type="checkbox" '+(q.mostrarValorItem?'checked':'')+' onchange="_orcCampo(\'mostrarValorItem\',this.checked,1)"><i class="sw"></i></label>'
+    + '<label class="sw-row"><span>Mostrar desenho técnico no PDF</span><input type="checkbox" '+(q.mostrarDesenho!==false?'checked':'')+' onchange="_orcCampo(\'mostrarDesenho\',this.checked,1)"><i class="sw"></i></label>'
     + '<div class="lbl">Observações (vão no PDF)</div><textarea class="inp" rows="3" oninput="_orcCampo(\'obs\',this.value)">'+esc(q.obs)+'</textarea>'
-    + '</div>';
+    + '</details></div>';
 
-  // resumo
-  h += '<div class="card resumo">'
+  // 4. conferir e enviar
+  h += '<div class="card resumo" id="s4">' + _stepH(4,'Conferir e enviar','É assim que o cliente vai ver', !!q.pdfEm)
+    + '<div class="rs-l"><span>Itens</span><b>'+fm(t.soma)+'</b></div>'
     + (t.frete?'<div class="rs-l"><span>Frete ('+numCampo(q.km)+' km)</span><b>'+fm(t.frete)+'</b></div>':'')
     + (q.ajuste?'<div class="rs-l"><span>Ajuste</span><b>'+fm(q.ajuste)+'</b></div>':'')
     + '<div class="rs-tot"><span>Valor do projeto</span><b>'+fm(t.total)+'</b></div>'
-    + '<div class="rs-l"><span>No cartão</span><b>até '+t.maxParc+'× de '+fm(t.parcela)+' sem juros</b></div>'
-    + (t.descVista>0?'<div class="rs-l gold"><span>À vista ('+numCampo(t.descVista)+'% de desconto)</span><b>'+fm(t.vista)+'</b></div>':'')
-    + '</div>';
-
-  h += '<div class="acts">'
-    + '<button class="btn btn-gold big" onclick="orcSalvarEPDF()">📄 Salvar e gerar PDF</button>'
+    + '<div class="pay-cards"><div class="pay"><small>No cartão</small><b>'+t.maxParc+'× de '+fm(t.parcela)+'</b><i>sem juros</i></div>'
+    + (t.descVista>0?'<div class="pay vista"><small>À vista · '+numCampo(t.descVista)+'% de desconto</small><b>'+fm(t.vista)+'</b><i>economia de '+fm(t.economia)+'</i></div>':'')+'</div>'
+    + '<div class="acts mt12"><button class="btn btn-gold big" onclick="orcSalvarEPDF()">📄 Salvar e gerar PDF</button>'
     + '<div class="g2"><button class="btn btn-sec" onclick="orcSalvar(true)">💾 Só salvar</button>'
-    + '<button class="btn btn-sec" onclick="orcWhats()">💬 Texto p/ WhatsApp</button></div>'
-    + '</div><div class="pad-b"></div>';
+    + '<button class="btn btn-sec" onclick="orcWhats()">💬 Texto p/ WhatsApp</button></div></div>'
+    + '</div><div class="pad-b xl"></div>';
+
+  // barra fixa com o total
+  h += '<div class="tot-bar"><div><small>Valor do projeto</small><b>'+fm(t.total)+'</b><i>'+(t.total?t.maxParc+'× de '+fm(t.parcela):'adicione itens')+'</i></div>'
+    + '<button class="btn btn-gold" onclick="orcSalvarEPDF()"'+(okIt?'':' disabled')+'>📄 PDF</button></div>';
   w.innerHTML = h;
 }
 
@@ -195,7 +221,7 @@ function abrirItem(cat, idx){
   var d = ex ? JSON.parse(JSON.stringify(ex.dados||{})) : _itemPadrao(cat);
   _IT = { cat:cat, idx:(idx!=null?idx:null), d:d, autoAc: ex ? !!d._autoAc : true };
   if(ex && cat==='avulso'){ d.nome = d.nome||ex.titulo; }
-  var html = '<div id="itForm"></div><div id="itPrev" class="it-prev"></div>';
+  var html = (cat!=='avulso'?'<div id="itCad" class="it-cad"></div>':'')+'<div id="itForm"></div><div id="itPrev" class="it-prev"></div>';
   abrirModal({ titulo:(ex?'Alterar ':'')+CATS[cat].ic+' '+CATS[cat].nome, html:html, wide:true, focar:false,
     botoes:[{txt:'Cancelar',cls:'btn-sec'},{txt:ex?'Salvar item':'Adicionar ao orçamento',cls:'btn-gold',fn:_itemConfirmar}] });
   _itemRender();
@@ -347,10 +373,10 @@ function _itemPreview(){
   var r = _itemCalc(), el = $('itPrev'); if(!el) return;
   if(!r){ el.innerHTML = '<div class="muted">Preencha as medidas para ver o valor.</div>'; return; }
   if(r.erro){ el.innerHTML = '<div class="red">⚠️ '+esc(r.erro)+'</div>'; return; }
-  var cad = _IT.cat==='vid' ? vidCADDataURL(_IT.d) : '';
+  var cad = (typeof CAD!=='undefined') ? CAD.svg({cat:_IT.cat, dados:_IT.d}) : '';
+  var cel = $('itCad'); if(cel) cel.innerHTML = cad || '<div class="muted" style="padding:20px;text-align:center;line-height:1.4">O desenho aparece aqui quando as medidas estiverem preenchidas</div>';
   el.innerHTML = '<div class="row sb"><span class="muted">'+(r.qtd>1?r.qtd+' × '+fm(r.unit)+' =':'Valor do item')+'</span><b class="pv">'+fm(r.valor)+'</b></div>'
     + '<div class="pv-desc">'+esc(r.descCli)+'</div>'
-    + (cad?'<img class="cad" src="'+cad+'" alt="desenho">':'')
     + '<details><summary>Ver cálculo</summary>'+r.det.map(function(x){ return '<div class="rs-l sm"><span>'+esc(x.nome)+'</span><b>'+fm(x.valor)+'</b></div>'; }).join('')+(r.m2?'<div class="muted">Total: '+n2(r.m2)+' m²</div>':'')+'</details>';
 }
 function _itemConfirmar(){
