@@ -1,4 +1,4 @@
-var CACHE_NAME = 'cp-orcamentos-v6';
+var CACHE_NAME = 'cp-orcamentos-v7';
 var ASSETS = [
   './',
   './index.html',
@@ -14,7 +14,7 @@ self.addEventListener('install', function(event){
   self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then(function(cache){
-      return cache.addAll(ASSETS).catch(function(){ /* alguns assets externos podem falhar sem internet */ });
+      return Promise.all(ASSETS.map(function(u){ return cache.add(u).catch(function(){ /* um arquivo que falha não impede os outros */ }); }));
     })
   );
 });
@@ -23,7 +23,7 @@ self.addEventListener('activate', function(event){
   event.waitUntil(
     caches.keys().then(function(keys){
       return Promise.all(
-        keys.filter(function(k){ return k !== CACHE_NAME; })
+        keys.filter(function(k){ return k.indexOf('cp-orcamentos-') === 0 && k !== CACHE_NAME; })
             .map(function(k){ return caches.delete(k); })
       );
     })
